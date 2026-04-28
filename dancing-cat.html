@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dancing Cat</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0d0d1a;
+      min-height: 100vh;
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow-x: hidden;
+    }
+
+    #root { min-height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    /* ── 배경 파티클 ── */
+    function Particle({ x, y, color, size, speed }) {
+      const style = {
+        position: 'fixed',
+        left: x + '%',
+        top: '-20px',
+        width: size + 'px',
+        height: size + 'px',
+        borderRadius: '50%',
+        background: color,
+        opacity: 0.7,
+        animation: `fall ${speed}s linear infinite`,
+        animationDelay: Math.random() * speed + 's',
+        pointerEvents: 'none',
+      };
+      return <div style={style} />;
+    }
+
+    /* ── 고양이 SVG (프레임 별 포즈) ── */
+    function CatBody({ frame, color }) {
+      const frames = [
+        // frame 0: 중립
+        { bodyRot: 0,  leftArm: -20, rightArm: 20,  leftLeg: 10,  rightLeg: -10, tailX: 0 },
+        // frame 1: 오른쪽 기울기
+        { bodyRot: 12, leftArm: -60, rightArm: 40,  leftLeg: 30,  rightLeg: -5,  tailX: 20 },
+        // frame 2: 위로 팡
+        { bodyRot: -5, leftArm: -80, rightArm: -80, leftLeg: 20,  rightLeg: 20,  tailX: -10 },
+        // frame 3: 왼쪽 기울기
+        { bodyRot: -12,leftArm: -40, rightArm: 60,  leftLeg: 5,   rightLeg: -30, tailX: -20 },
+        // frame 4: 점프
+        { bodyRot: 0,  leftArm: -90, rightArm: 90,  leftLeg: -20, rightLeg: -20, tailX: 0 },
+        // frame 5: 쪼그려
+        { bodyRot: 5,  leftArm: 10,  rightArm: -10, leftLeg: 50,  rightLeg: 50,  tailX: 10 },
+        // frame 6: 스핀
+        { bodyRot: 20, leftArm: -50, rightArm: 70,  leftLeg: 40,  rightLeg: -15, tailX: 30 },
+        // frame 7: 반대 스핀
+        { bodyRot: -20,leftArm: 70,  rightArm: -50, leftLeg: -15, rightLeg: 40,  tailX: -30 },
+      ];
+      const f = frames[frame % frames.length];
+
+      return (
+        <svg viewBox="0 0 200 260" width="200" height="260" style={{ overflow: 'visible' }}>
+          {/* 꼬리 */}
+          <path
+            d={`M 100 210 Q ${115 + f.tailX} 240 ${130 + f.tailX} 220`}
+            stroke={color} strokeWidth="10" strokeLinecap="round" fill="none"
+            style={{ transition: 'all 0.08s ease' }}
+          />
+
+          {/* 몸통 */}
+          <g transform={`rotate(${f.bodyRot}, 100, 150)`} style={{ transition: 'transform 0.08s ease' }}>
+            {/* 왼팔 */}
+            <g transform={`rotate(${f.leftArm}, 70, 140)`}>
+              <rect x="50" y="135" width="22" height="50" rx="11" fill={color} />
+              <circle cx="61" cy="190" r="14" fill={color} />
+              {/* 발톱 */}
+              <line x1="53" y1="198" x2="50" y2="205" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+              <line x1="61" y1="200" x2="61" y2="208" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+              <line x1="69" y1="198" x2="72" y2="205" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+            </g>
+            {/* 오른팔 */}
+            <g transform={`rotate(${f.rightArm}, 130, 140)`}>
+              <rect x="128" y="135" width="22" height="50" rx="11" fill={color} />
+              <circle cx="139" cy="190" r="14" fill={color} />
+              <line x1="131" y1="198" x2="128" y2="205" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+              <line x1="139" y1="200" x2="139" y2="208" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+              <line x1="147" y1="198" x2="150" y2="205" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+            </g>
+            {/* 왼다리 */}
+            <g transform={`rotate(${f.leftLeg}, 80, 210)`}>
+              <rect x="68" y="205" width="24" height="48" rx="12" fill={color} />
+              <ellipse cx="80" cy="255" rx="18" ry="10" fill={color} />
+            </g>
+            {/* 오른다리 */}
+            <g transform={`rotate(${f.rightLeg}, 120, 210)`}>
+              <rect x="108" y="205" width="24" height="48" rx="12" fill={color} />
+              <ellipse cx="120" cy="255" rx="18" ry="10" fill={color} />
+            </g>
+            {/* 몸 */}
+            <ellipse cx="100" cy="165" rx="45" ry="55" fill={color} />
+            {/* 배 무늬 */}
+            <ellipse cx="100" cy="170" rx="28" ry="35" fill="rgba(255,255,255,0.15)" />
+          </g>
+
+          {/* 머리 */}
+          <circle cx="100" cy="90" r="52" fill={color} />
+          {/* 왼쪽 귀 */}
+          <polygon points="55,55 42,18 78,42" fill={color} />
+          <polygon points="58,52 48,26 74,44" fill="#ff9999" />
+          {/* 오른쪽 귀 */}
+          <polygon points="145,55 158,18 122,42" fill={color} />
+          <polygon points="142,52 152,26 126,44" fill="#ff9999" />
+          {/* 눈 */}
+          <circle cx="80" cy="88" r="12" fill="white" />
+          <circle cx="120" cy="88" r="12" fill="white" />
+          <circle cx="83" cy="88" r="7" fill="#222" />
+          <circle cx="123" cy="88" r="7" fill="#222" />
+          {/* 눈 반짝임 */}
+          <circle cx="87" cy="83" r="3" fill="white" />
+          <circle cx="127" cy="83" r="3" fill="white" />
+          {/* 코 */}
+          <polygon points="100,102 95,110 105,110" fill="#ff6b9d" />
+          {/* 입 */}
+          <path d="M 95 110 Q 90 118 85 114" stroke="#333" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+          <path d="M 105 110 Q 110 118 115 114" stroke="#333" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+          {/* 수염 */}
+          <line x1="50" y1="105" x2="85" y2="108" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+          <line x1="48" y1="112" x2="84" y2="112" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+          <line x1="50" y1="119" x2="85" y2="116" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+          <line x1="150" y1="105" x2="115" y2="108" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+          <line x1="152" y1="112" x2="116" y2="112" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+          <line x1="150" y1="119" x2="115" y2="116" stroke="#555" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+      );
+    }
+
+    /* ── 음표 */
+    function Note({ x, y, char, color, id }) {
+      return (
+        <div style={{
+          position: 'absolute',
+          left: x, top: y,
+          fontSize: '28px',
+          color,
+          opacity: 0.9,
+          animation: 'noteFloat 1.4s ease-out forwards',
+          pointerEvents: 'none',
+          zIndex: 20,
+          textShadow: `0 0 10px ${color}`,
+        }} key={id}>{char}</div>
+      );
+    }
+
+    /* ── 이퀄라이저 바 */
+    function EQBar({ heights, color }) {
+      return (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '60px' }}>
+          {heights.map((h, i) => (
+            <div key={i} style={{
+              width: '10px',
+              height: h + 'px',
+              background: color,
+              borderRadius: '3px 3px 0 0',
+              transition: 'height 0.1s ease',
+              boxShadow: `0 0 6px ${color}`,
+            }} />
+          ))}
+        </div>
+      );
+    }
+
+    /* ── 메인 앱 ── */
+    const SONGS = [
+      { name: '냐옹 비트', bpm: 140, color: '#ff6b9d', glow: '#ff6b9d44', bg: 'linear-gradient(135deg,#1a0020,#3d0050,#1a0020)' },
+      { name: '댄싱 캣', bpm: 160, color: '#00e5ff', glow: '#00e5ff44', bg: 'linear-gradient(135deg,#001a2a,#003050,#001a2a)' },
+      { name: '고양이 파티', bpm: 180, color: '#ffe000', glow: '#ffe00044', bg: 'linear-gradient(135deg,#1a1500,#3d3000,#1a1500)' },
+      { name: '새벽 야옹', bpm:  90, color: '#a78bfa', glow: '#a78bfa44', bg: 'linear-gradient(135deg,#0d001a,#1a0040,#0d001a)' },
+    ];
+
+    function App() {
+      const [songIdx, setSongIdx] = useState(0);
+      const [playing, setPlaying] = useState(false);
+      const [frame, setFrame] = useState(0);
+      const [jump, setJump] = useState(false);
+      const [spin, setSpin] = useState(0);
+      const [notes, setNotes] = useState([]);
+      const [eqHeights, setEqHeights] = useState(Array(12).fill(10));
+      const [noteId, setNoteId] = useState(0);
+      const [beat, setBeat] = useState(false);
+
+      const song = SONGS[songIdx];
+      const intervalRef = useRef(null);
+      const noteRef = useRef(null);
+      const eqRef = useRef(null);
+      const noteChars = ['♩','♪','♫','♬','🎵','🎶'];
+
+      useEffect(() => {
+        if (!playing) {
+          clearInterval(intervalRef.current);
+          clearInterval(noteRef.current);
+          clearInterval(eqRef.current);
+          return;
+        }
+
+        const beatMs = Math.round(60000 / song.bpm);
+
+        // 프레임 / 점프 / 스핀
+        intervalRef.current = setInterval(() => {
+          setFrame(f => f + 1);
+          setBeat(b => !b);
+          if (Math.random() < 0.3) setJump(true);
+          setTimeout(() => setJump(false), beatMs * 0.4);
+          if (Math.random() < 0.2) setSpin(s => s + 360);
+        }, beatMs);
+
+        // 음표
+        noteRef.current = setInterval(() => {
+          setNoteId(id => {
+            const newId = id + 1;
+            const char = noteChars[Math.floor(Math.random() * noteChars.length)];
+            const x = 80 + Math.random() * 200 + 'px';
+            const y = 20 + Math.random() * 80 + 'px';
+            setNotes(prev => [...prev.slice(-12), { x, y, char, color: song.color, id: newId }]);
+            return newId;
+          });
+        }, beatMs * 0.75);
+
+        // EQ
+        eqRef.current = setInterval(() => {
+          setEqHeights(Array(12).fill(0).map(() => 10 + Math.random() * 50));
+        }, beatMs * 0.5);
+
+        return () => {
+          clearInterval(intervalRef.current);
+          clearInterval(noteRef.current);
+          clearInterval(eqRef.current);
+        };
+      }, [playing, songIdx]);
+
+      const beatMs = Math.round(60000 / song.bpm);
+
+      const catStyle = {
+        transition: playing ? `transform ${beatMs * 0.15}ms cubic-bezier(0.34,1.56,0.64,1)` : 'none',
+        transform: [
+          `translateY(${jump ? -40 : 0}px)`,
+          `rotate(${spin}deg)`,
+          `scale(${beat && playing ? 1.07 : 1})`,
+        ].join(' '),
+        filter: playing ? `drop-shadow(0 0 20px ${song.color})` : 'none',
+      };
+
+      return (
+        <div style={{
+          minHeight: '100vh',
+          background: song.bg,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          transition: 'background 0.5s',
+        }}>
+          <style>{`
+            @keyframes fall {
+              to { transform: translateY(110vh); opacity: 0; }
+            }
+            @keyframes noteFloat {
+              0%   { transform: translateY(0) scale(1); opacity: 1; }
+              100% { transform: translateY(-120px) scale(0.5); opacity: 0; }
+            }
+            @keyframes pulse {
+              0%,100% { box-shadow: 0 0 15px ${song.color}66; }
+              50%      { box-shadow: 0 0 40px ${song.color}cc; }
+            }
+            @keyframes titleBounce {
+              0%,100% { letter-spacing: 4px; }
+              50%      { letter-spacing: 8px; }
+            }
+          `}</style>
+
+          {/* 배경 파티클 */}
+          {playing && Array.from({ length: 18 }).map((_, i) => (
+            <Particle
+              key={i}
+              x={Math.random() * 100}
+              y={0}
+              color={song.color}
+              size={4 + Math.random() * 8}
+              speed={3 + Math.random() * 5}
+            />
+          ))}
+
+          {/* 제목 */}
+          <h1 style={{
+            marginTop: '40px',
+            fontSize: 'clamp(2rem, 5vw, 3.5rem)',
+            fontWeight: 900,
+            color: song.color,
+            textShadow: `0 0 30px ${song.color}`,
+            animation: playing ? `titleBounce ${beatMs * 2}ms ease-in-out infinite` : 'none',
+            letterSpacing: '4px',
+          }}>
+            🐱 Dancing Cat 🎵
+          </h1>
+
+          {/* 무대 */}
+          <div style={{
+            position: 'relative',
+            marginTop: '30px',
+            width: '380px',
+            height: '320px',
+            background: `radial-gradient(circle at 50% 80%, ${song.glow} 0%, transparent 70%)`,
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            borderRadius: '20px',
+            border: `2px solid ${song.color}33`,
+            overflow: 'visible',
+          }}>
+            {/* 음표들 */}
+            {notes.map(n => <Note key={n.id} {...n} />)}
+
+            {/* 고양이 */}
+            <div style={catStyle}>
+              <CatBody frame={frame} color={song.color} />
+            </div>
+
+            {/* 무대 바닥 반사 */}
+            <div style={{
+              position: 'absolute',
+              bottom: 0,
+              left: '10%',
+              width: '80%',
+              height: '8px',
+              background: song.color,
+              borderRadius: '50%',
+              filter: 'blur(8px)',
+              opacity: playing ? 0.6 : 0.2,
+              transition: 'opacity 0.3s',
+            }} />
+          </div>
+
+          {/* 이퀄라이저 */}
+          <div style={{
+            marginTop: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '20px',
+          }}>
+            <EQBar heights={eqHeights.slice(0, 6)} color={song.color} />
+            <div style={{
+              fontSize: '0.85rem',
+              color: song.color,
+              textAlign: 'center',
+              fontWeight: 700,
+              opacity: playing ? 1 : 0.4,
+              textShadow: `0 0 8px ${song.color}`,
+            }}>
+              {song.bpm}<br/>BPM
+            </div>
+            <EQBar heights={eqHeights.slice(6)} color={song.color} />
+          </div>
+
+          {/* 컨트롤 */}
+          <div style={{
+            marginTop: '30px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '20px',
+          }}>
+            {/* 재생/정지 버튼 */}
+            <button
+              onClick={() => setPlaying(p => !p)}
+              style={{
+                width: '80px',
+                height: '80px',
+                borderRadius: '50%',
+                border: `3px solid ${song.color}`,
+                background: playing ? song.color : 'transparent',
+                color: playing ? '#000' : song.color,
+                fontSize: '2rem',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                animation: playing ? `pulse ${beatMs * 2}ms ease-in-out infinite` : 'none',
+              }}
+            >
+              {playing ? '⏸' : '▶'}
+            </button>
+
+            {/* 곡 선택 */}
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {SONGS.map((s, i) => (
+                <button
+                  key={i}
+                  onClick={() => { setSongIdx(i); setPlaying(true); setFrame(0); setSpin(0); }}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: '20px',
+                    border: `2px solid ${s.color}`,
+                    background: i === songIdx ? s.color : 'transparent',
+                    color: i === songIdx ? '#000' : s.color,
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    transition: 'all 0.2s',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 상태 텍스트 */}
+          <div style={{
+            marginTop: '24px',
+            color: song.color,
+            opacity: 0.8,
+            fontSize: '1rem',
+            fontWeight: 700,
+            textShadow: `0 0 10px ${song.color}`,
+            minHeight: '24px',
+          }}>
+            {playing ? `🎵 ${song.name} 재생 중...` : '▶ 버튼을 눌러 고양이를 춤추게 하세요!'}
+          </div>
+
+          <div style={{ height: '60px' }} />
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
